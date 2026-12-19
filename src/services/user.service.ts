@@ -19,8 +19,10 @@ export class UserService {
     }>>(
       Prisma.sql`
         SELECT a.id as id, a.currency as currency,
-          ROUND(SUM(CASE WHEN t.account_from = a.id THEN -t.amount::numeric ELSE t.amount::numeric END) FILTER (WHERE t.status = 'COMPLETED'), 2) as balance,
-          ROUND(SUM(CASE WHEN t.account_from = a.id THEN -t.amount::numeric ELSE t.amount::numeric END) FILTER (WHERE t.status = 'COMPLETED' OR (t.status = 'HELD' AND t.account_from = a.id)), 2) as available
+          SUM(CASE WHEN t.account_from = a.id THEN -t.amount ELSE t.amount END)
+            FILTER (WHERE t.status = 'COMPLETED') as balance,
+          SUM(CASE WHEN t.account_from = a.id THEN -t.amount ELSE t.amount END)
+            FILTER (WHERE t.status = 'COMPLETED' OR (t.status = 'HELD' AND t.account_from = a.id)) as available
         FROM accounts a LEFT JOIN transactions t ON a.id = t.account_from OR a.id = t.account_to WHERE a.user_id = ${1} GROUP BY a.id
       `, [userInfo.id]
     );
