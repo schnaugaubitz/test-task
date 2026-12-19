@@ -9,8 +9,8 @@ export class Account {
   @Field(() => Number)
   balance: number;
 
-  @Field(() => Boolean)
-  available: boolean;
+  @Field(() => Number)
+  available: number;
 
   @Field(() => [Transaction])
   transactions: Transaction[];
