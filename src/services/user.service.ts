@@ -35,14 +35,17 @@ export class UserService {
         accountsIds.push(accountsInfo[i].id);
         transactionsByAccounts[accountsInfo[i].id] = [];
       }
-      const transactionsInfo = await this.prisma.transaction.findMany({ where: { OR: [
-        { accountFromId: { in: accountsIds } },
-        { accountToId: { in: accountsIds } },
-      ] } });
+      const transactionsInfo = await this.prisma.transaction.findMany({
+        where: {
+          OR: [
+            { accountFromId: { in: accountsIds } },
+            { accountToId: { in: accountsIds } },
+          ],
+          NOT: { status: 'FAILED' }
+        },
+        orderBy: { createdAt: 'asc' }
+      });
       for (let i = 0; i < transactionsInfo.length; i++) {
-        if (transactionsInfo[i].status === 'FAILED') {
-          continue;
-        }
         if (transactionsInfo[i].accountFromId !== null && transactionsInfo[i].accountFromId! in transactionsByAccounts) {
           transactionsByAccounts[transactionsInfo[i].accountFromId!].push({
             amount: -transactionsInfo[i].amount,
