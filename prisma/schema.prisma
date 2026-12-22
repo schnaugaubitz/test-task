@@ -42,6 +42,13 @@ model Transaction {
   @@map("transactions")
 }
 
+model Rate {
+  currency  String  @id @db.Char(3)
+  rate      Float
+  
+  @@map("rates")
+}
+
 enum TransactionStatus {
   HELD
   COMPLETED

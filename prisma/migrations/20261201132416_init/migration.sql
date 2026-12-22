@@ -31,6 +31,14 @@ CREATE TABLE "transactions" (
     CONSTRAINT "transactions_pkey" PRIMARY KEY ("id")
 );
 
+-- CreateTable
+CREATE TABLE "rates" (
+    "currency" CHAR(3) NOT NULL,
+    "rate" NUMERIC(10, 2) NOT NULL,
+
+    CONSTRAINT "rates_pkey" PRIMARY KEY ("currency")
+);
+
 -- AddForeignKey
 ALTER TABLE "accounts" ADD CONSTRAINT "accounts_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 

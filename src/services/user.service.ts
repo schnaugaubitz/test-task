@@ -18,16 +18,16 @@ export class UserService {
       currency: string;
       balance: number | null;
       available: number | null;
-    }>>(
-      Prisma.sql`
-        SELECT a.id as id, a.currency as currency,
-          SUM(CASE WHEN t.account_from = a.id THEN -t.amount ELSE t.amount END)
-            FILTER (WHERE t.status = 'COMPLETED') as balance,
-          SUM(CASE WHEN t.account_from = a.id THEN -t.amount ELSE t.amount END)
-            FILTER (WHERE t.status = 'COMPLETED' OR (t.status = 'HELD' AND t.account_from = a.id)) as available
-        FROM accounts a LEFT JOIN transactions t ON a.id = t.account_from OR a.id = t.account_to WHERE a.user_id = ${1} GROUP BY a.id
-      `, [userInfo.id]
-    );
+    }>>(Prisma.sql`
+      SELECT a.id as id, a.currency as currency,
+        SUM(CASE WHEN t.account_from = a.id THEN -t.amount ELSE t.amount END)
+          FILTER (WHERE t.status = 'COMPLETED') as balance,
+        SUM(CASE WHEN t.account_from = a.id THEN -t.amount ELSE t.amount END)
+          FILTER (WHERE t.status = 'COMPLETED' OR (t.status = 'HELD' AND t.account_from = a.id)) as available
+      FROM accounts a LEFT JOIN transactions t ON a.id = t.account_from OR a.id = t.account_to
+      WHERE a.user_id = ${userInfo.id} GROUP BY a.id
+    `);
+    let monthlyStats: MonthlyStat[] = [];
     if (accountsInfo.length > 0) {
       const accountsIds: number[] = [];
       const transactionsByAccounts: { [accountId: number]: Transaction[] } = {};
@@ -67,8 +67,29 @@ export class UserService {
           transactions: transactionsByAccounts[accountsInfo[i].id],
         });
       }
+      monthlyStats = await this.prisma.$queryRaw<Array<MonthlyStat>>(Prisma.sql`
+        SELECT to_char(t.created_at, 'YYYY-MM') as month,
+          TRUNC(SUM(
+            CASE WHEN a_to.user_id = ${userInfo.id} AND t.status = 'COMPLETED'
+              THEN CASE WHEN r.currency IS NULL THEN t.amount ELSE t.amount * r.rate END
+              ELSE 0
+            END
+          ), 2) as income,
+          TRUNC(SUM(
+            CASE WHEN a_from.user_id = ${userInfo.id} AND t.status <> 'FAILED'
+              THEN CASE WHEN r.currency IS NULL THEN t.amount ELSE t.amount * r.rate END
+              ELSE 0
+            END
+          ), 2) as expense,
+          CAST(COUNT(t.id) FILTER (WHERE t.status <> 'FAILED') AS integer) as count
+        FROM transactions t
+        LEFT JOIN accounts a_from ON (t.account_from = a_from.id)
+        LEFT JOIN accounts a_to ON (t.account_to = a_to.id)
+        LEFT JOIN rates r ON ((a_from.id IS NOT NULL AND a_from.currency = r.currency) OR (a_from.id IS NULL AND a_to.currency = r.currency))
+        WHERE a_from.user_id = ${userInfo.id} OR a_to.user_id = ${userInfo.id}
+        GROUP BY to_char(t.created_at, 'YYYY-MM')
+      `);
     }
-    const monthlyStats: MonthlyStat[] = [];
     return {
       name: userInfo.name,
       accounts,
