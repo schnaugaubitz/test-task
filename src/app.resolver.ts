@@ -1,9 +1,10 @@
-import { Args, Info, Query, Resolver } from '@nestjs/graphql';
+import { Args, Info, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { User } from './entities/user.entity.js';
 import { UserService } from './services/user.service.js';
 import { AccountService } from './services/account.service.js';
 import { MonthlyStatService } from './services/monthly-stat.service.js';
-import { type GraphQLResolveInfo } from 'graphql';
+import { GraphQLError, type GraphQLResolveInfo } from 'graphql';
+import { FundsInput } from './inputs/funds.input.js';
 
 @Resolver()
 export class AppResolver {
@@ -23,7 +24,52 @@ export class AppResolver {
     @Args('name') name: string,
     @Info() info: GraphQLResolveInfo,
   ): Promise<User> {
-    const userId = await this.userService.getIdByName(name);
+    try {
+      const userId = await this.userService.getIdByName(name);
+      return this.getUser(name, userId, info);
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : (typeof e === 'string' ? e : "Unknown error");
+      throw new GraphQLError(message);
+    }
+  }
+
+  @Mutation(() => User)
+  async deposit(
+    @Args('fundsInput') fundsInput: FundsInput,
+    @Info() info: GraphQLResolveInfo,
+  ): Promise<User> {
+    try {
+      const userId = await this.userService.getIdByName(fundsInput.name);
+      await this.accountService.deposit(userId, fundsInput);
+      return this.getUser(fundsInput.name, userId, info);
+    } catch (e: unknown) {
+      console.log(e);
+      const message = e instanceof Error ? e.message : (typeof e === 'string' ? e : "Unknown error");
+      throw new GraphQLError(message);
+    }
+  }
+
+  @Mutation(() => User)
+  async withdraw(
+    @Args('fundsInput') fundsInput: FundsInput,
+    @Info() info: GraphQLResolveInfo,
+  ) {
+    try {
+      const userId = await this.userService.getIdByName(fundsInput.name);
+      await this.accountService.withdraw(userId, fundsInput);
+      return this.getUser(fundsInput.name, userId, info);
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : (typeof e === 'string' ? e : "Unknown error");
+      throw new GraphQLError(message);
+    }
+  }
+
+  @Mutation(() => User)
+  transfer() {
+    //ToDo
+  }
+
+  private async getUser(name: string, userId: number, info: GraphQLResolveInfo): Promise<User> {
     const user: User = {
       name,
       accounts: [],

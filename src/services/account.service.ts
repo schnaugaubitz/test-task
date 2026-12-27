@@ -3,6 +3,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import { Account } from "../entities/account.entity.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { Transaction } from "../entities/transaction.entity.js";
+import { FundsInput } from "../inputs/funds.input.js";
 
 @Injectable()
 export class AccountService {
@@ -69,5 +70,92 @@ export class AccountService {
       }
     }
     return accounts;
+  }
+
+  async deposit(userId: number, fundsInput: FundsInput): Promise<void> {
+    const account = await this.prisma.account.findFirst({ where: { userId, currency: fundsInput.currency } });
+    if (!account) {
+      throw `No ${fundsInput.currency} account found`;
+    }
+    await this.prisma.$queryRaw(Prisma.sql`
+      INSERT INTO transactions ("account_to", "amount", "status", "created_at")
+      VALUES (${account.id}, ${fundsInput.amount}, 'COMPLETED', NOW())
+    `);
+  }
+
+  withdraw(userId: number, fundsInput: FundsInput): Promise<void> {
+    return this.transferOrWithdraw(userId, null, fundsInput.amount, fundsInput.currency);
+  }
+
+  private async transferOrWithdraw(
+    fromUserId: number,
+    toUserId: number | null,
+    amount: number,
+    currency: string,
+  ): Promise<void> {
+    let accountToId: number | null = null;
+    if (toUserId) {
+      const toAccount = await this.prisma.account.findFirst({ where: { toUserId, currency } });
+      if (!toAccount) {
+        throw `No ${currency} account found`;
+      }
+      accountToId = toAccount.id;
+    }
+    const fromAccounts = await this.prisma.$queryRaw<Array<{
+      id: number;
+      available: number | null;
+    }>>(Prisma.sql`
+      SELECT a.id as id,
+        SUM(CASE WHEN t.account_from = a.id THEN -t.amount ELSE t.amount END)
+          FILTER (WHERE t.status = 'COMPLETED' OR (t.status = 'HELD' AND t.account_from = a.id)) as available
+      FROM accounts a LEFT JOIN transactions t ON a.id = t.account_from OR a.id = t.account_to
+      WHERE a.user_id = ${fromUserId} AND a.currency = ${currency} GROUP BY a.id
+    `);
+    if (fromAccounts.length < 1) {
+      throw `No ${currency} account found`;
+    }
+    let totalFunds = 0;
+    for (let i = 0; i < fromAccounts.length; i++) {
+      totalFunds += fromAccounts[i].available ?? 0;
+    }
+    if (totalFunds < amount) {
+      throw `Insufficient funds`;
+    }
+    let remainingAmount = amount;
+    const now = new Date();
+    const transactionsIds: number[] = [];
+    for (let i = 0; i < fromAccounts.length && remainingAmount > 0; i++) {
+      const account = fromAccounts[i];
+      if (!account.available || account.available < 0) {
+        continue;
+      }
+      const amountToWithdraw = remainingAmount > account.available ? account.available : remainingAmount;
+      const transaction = await this.prisma.transaction.create({ data: {
+        accountFromId: account.id,
+        accountToId,
+        amount: amountToWithdraw,
+        createdAt: now,
+        status: 'HELD',
+      } });
+      transactionsIds.push(transaction.id);
+      remainingAmount -= amountToWithdraw;
+    }
+    const errorAccounts = await this.prisma.$queryRaw<Array<{ id: number }>>(Prisma.sql`
+      SELECT a.id as id FROM accounts a LEFT JOIN transactions t ON a.id = t.account_from OR a.id = t.account_to
+      WHERE a.user_id = ${fromUserId} AND a.currency = ${currency} GROUP BY a.id
+      HAVING SUM(CASE WHEN t.account_from = a.id THEN -t.amount ELSE t.amount END)
+        FILTER (WHERE t.status = 'COMPLETED' OR (t.status = 'HELD' AND t.account_from = a.id)) < 0
+    `);
+    if (errorAccounts.length > 0) {
+      await this.prisma.transaction.updateMany({
+        where: { id: { in: transactionsIds }},
+        data: { status: 'FAILED' },
+      });
+      throw `Transaction failed`;
+    }
+    await this.prisma.transaction.updateMany({
+      where: { id: { in: transactionsIds }},
+      data: { status: 'COMPLETED' },
+    });
   }
 }

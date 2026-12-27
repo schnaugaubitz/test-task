@@ -105,6 +105,8 @@ INSERT INTO "transactions" ("id", "account_from", "account_to", "amount", "statu
   (69, NULL, 701, 10000.00, 'COMPLETED', NULL, '2025-11-01 00:00:00+00'),
   (70, NULL, 902, 2000.00, 'COMPLETED', NULL, '2025-11-01 00:00:00+00');
 
+SELECT setval('transactions_id_seq', (SELECT MAX(id) FROM transactions));
+
 INSERT INTO "rates" ("currency", "rate") VALUES
   ('EUR', 1.07),
   ('GBP', 1.28);

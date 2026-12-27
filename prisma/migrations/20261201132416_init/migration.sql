@@ -4,7 +4,7 @@ CREATE TYPE "transaction_status" AS ENUM ('HELD', 'COMPLETED', 'FAILED');
 -- CreateTable
 CREATE TABLE "users" (
     "id" SERIAL NOT NULL,
-    "name" TEXT NOT NULL,
+    "name" TEXT NOT NULL UNIQUE,
 
     CONSTRAINT "users_pkey" PRIMARY KEY ("id")
 );
