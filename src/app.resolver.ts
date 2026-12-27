@@ -5,6 +5,7 @@ import { AccountService } from './services/account.service.js';
 import { MonthlyStatService } from './services/monthly-stat.service.js';
 import { GraphQLError, type GraphQLResolveInfo } from 'graphql';
 import { FundsInput } from './inputs/funds.input.js';
+import { TransferInput } from './inputs/transfer.input.js';
 
 @Resolver()
 export class AppResolver {
@@ -40,7 +41,7 @@ export class AppResolver {
   ): Promise<User> {
     try {
       const userId = await this.userService.getIdByName(fundsInput.name);
-      await this.accountService.deposit(userId, fundsInput);
+      await this.accountService.deposit(userId, fundsInput.amount, fundsInput.currency);
       return this.getUser(fundsInput.name, userId, info);
     } catch (e: unknown) {
       console.log(e);
@@ -56,7 +57,7 @@ export class AppResolver {
   ) {
     try {
       const userId = await this.userService.getIdByName(fundsInput.name);
-      await this.accountService.withdraw(userId, fundsInput);
+      await this.accountService.withdraw(userId, fundsInput.amount, fundsInput.currency);
       return this.getUser(fundsInput.name, userId, info);
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : (typeof e === 'string' ? e : "Unknown error");
@@ -65,8 +66,19 @@ export class AppResolver {
   }
 
   @Mutation(() => User)
-  transfer() {
-    //ToDo
+  async transfer(
+    @Args('transferInput') transferInput: TransferInput,
+    @Info() info: GraphQLResolveInfo,
+  ) {
+    try {
+      const fromUserId = await this.userService.getIdByName(transferInput.nameFrom);
+      const toUserId = await this.userService.getIdByName(transferInput.nameTo);
+      await this.accountService.transfer(fromUserId, toUserId, transferInput.amount, transferInput.currency);
+      return this.getUser(transferInput.nameFrom, fromUserId, info);
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : (typeof e === 'string' ? e : "Unknown error");
+      throw new GraphQLError(message);
+    }
   }
 
   private async getUser(name: string, userId: number, info: GraphQLResolveInfo): Promise<User> {

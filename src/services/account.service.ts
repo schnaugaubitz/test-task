@@ -3,7 +3,6 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import { Account } from "../entities/account.entity.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { Transaction } from "../entities/transaction.entity.js";
-import { FundsInput } from "../inputs/funds.input.js";
 
 @Injectable()
 export class AccountService {
@@ -72,19 +71,23 @@ export class AccountService {
     return accounts;
   }
 
-  async deposit(userId: number, fundsInput: FundsInput): Promise<void> {
-    const account = await this.prisma.account.findFirst({ where: { userId, currency: fundsInput.currency } });
+  async deposit(userId: number, amount: number, currency: string): Promise<void> {
+    const account = await this.prisma.account.findFirst({ where: { userId, currency: currency } });
     if (!account) {
-      throw `No ${fundsInput.currency} account found`;
+      throw `No ${currency} account found`;
     }
     await this.prisma.$queryRaw(Prisma.sql`
       INSERT INTO transactions ("account_to", "amount", "status", "created_at")
-      VALUES (${account.id}, ${fundsInput.amount}, 'COMPLETED', NOW())
+      VALUES (${account.id}, ${amount}, 'COMPLETED', NOW())
     `);
   }
 
-  withdraw(userId: number, fundsInput: FundsInput): Promise<void> {
-    return this.transferOrWithdraw(userId, null, fundsInput.amount, fundsInput.currency);
+  withdraw(userId: number, amount: number, currency: string): Promise<void> {
+    return this.transferOrWithdraw(userId, null, amount, currency);
+  }
+
+  transfer(fromUserId: number, toUserId: number, amount: number, currency: string): Promise<void> {
+    return this.transferOrWithdraw(fromUserId, toUserId, amount, currency);
   }
 
   private async transferOrWithdraw(
