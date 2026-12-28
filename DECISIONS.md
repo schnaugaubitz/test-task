@@ -31,9 +31,11 @@ Chosen: _not decided yet_
 
 Chosen: _not decided yet_
 
-<!-- OWNER: how months are cut (time zone), what counts as income and
-expense (own-account transfers, refunds, chargebacks), and what you do about
-accounts in different currencies -->
+Месяц извлекается из даты в формате 'YYYY-MM', перед этим даты в формате TIMESTAMPTZ переводятся в единую таймзону, которая берётся из переменных окружения, а по умолчанию равна 'UTC'. Для первой реплики я оставил значение по умолчанию, а для второй указал 'Europe/Moscow'.
+
+Income - сумма входящих транзакций в статусе COMPLETED. Expense - сумма исходящих транзакций в статусе COMPLETED. Count - количество всех транзакций в статусе COMPLETED. При этом, переводы самому себе не учитываются ни в одном из этих показателей.
+
+Суммы в разных валютах складываются путём конвертации всех валют в доллар. Курсы валют к доллару хранятся в созданной для этого таблице rates.
 
 
 ## Mutations and concurrency
