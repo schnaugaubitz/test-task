@@ -17,7 +17,8 @@ README output would look like with the other option -->
 Chosen: `SERIAL` ids.
 
 Изначально, при первой вставке происходила ошибка, поскольку запись создавалась с id=1, а такой идентификатор уже использовался. Для решения данной проблемы в миграцию с первичными данными после добавления записей в таблицу транзакций была добавлена следующая команда:
-SELECT setval('transactions_id_seq', (SELECT MAX(id) FROM transactions));
+
+`SELECT setval('transactions_id_seq', (SELECT MAX(id) FROM transactions));`
 
 
 ## Balance and available
