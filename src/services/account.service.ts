@@ -99,7 +99,12 @@ export class AccountService {
   ): Promise<void> {
     let accountToId: number | null = null;
     if (toUserId) {
-      const toAccount = await this.prisma.account.findFirst({ where: { toUserId, currency } });
+      const toAccount = await this.prisma.account.findFirst({
+        where: {
+          userId: toUserId,
+          currency,
+        }
+      });
       if (!toAccount) {
         throw `No ${currency} account found`;
       }
