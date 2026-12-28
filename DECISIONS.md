@@ -8,8 +8,7 @@ Why this project is built the way it is, in the owner's own words. Each
 
 Chosen: `amount` is `Float` / `DOUBLE PRECISION`.
 
-<!-- OWNER: which type you store and return amounts as, and why; what the
-README output would look like with the other option -->
+Я поменял в базе тип на NUMERIC с фиксированными 2 знаками после запятой, поскольку фиатные валюты имеют такую точность округления. При агрегировании сумм с типом Float появлялись огрехи в вычислениях значений balance и available. 
 
 
 ## Primary keys and seed data
@@ -53,9 +52,52 @@ Chosen: _not decided yet_
 
 Chosen: _not decided yet_
 
-<!-- OWNER: how user -> accounts -> transactions / monthlyStats are loaded,
-and what queries hit the database for the README query (without
-transactions) -->
+Пример для пользователя Alice:
+
+1) Получение пользователя по его имени:
+```sql
+SELECT * FROM users u WHERE u.name = 'Alice'
+```
+
+2) Получение списка аккаунтов (только если поле accounts запрошено):
+```sql
+SELECT a.id as id, a.currency as currency,
+  SUM(CASE WHEN t.account_from = a.id THEN -t.amount ELSE t.amount END)
+    FILTER (WHERE t.status = 'COMPLETED') as balance,
+  SUM(CASE WHEN t.account_from = a.id THEN -t.amount ELSE t.amount END)
+    FILTER (WHERE t.status = 'COMPLETED' OR (t.status = 'HELD' AND t.account_from = a.id)) as available
+FROM accounts a LEFT JOIN transactions t ON a.id = t.account_from OR a.id = t.account_to
+WHERE a.user_id = 1 GROUP BY a.id
+```
+
+3) Получение списка транзакций для аккаунтов (если запрошено поле accounts и в нём transactions):
+```sql
+SELECT * FROM transactions t WHERE ((t.account_from IN (101, 102, 103, 104) OR t.account_to IN (101, 102, 103, 104)) AND t.status = 'COMPLETED') ORDER BY t.created_at ASC
+```
+
+4) Получение помесячноый статистики (только если запрошено поле monthlyStats):
+```sql
+SELECT to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM') as month,
+  TRUNC(SUM(
+    CASE WHEN a_to.user_id = 1
+      THEN CASE WHEN r.currency IS NULL THEN t.amount ELSE t.amount * r.rate END
+      ELSE 0
+    END
+  ), 2) as income,
+  TRUNC(SUM(
+    CASE WHEN a_from.user_id = 1
+      THEN CASE WHEN r.currency IS NULL THEN t.amount ELSE t.amount * r.rate END
+      ELSE 0
+    END
+  ), 2) as expense,
+  CAST(COUNT(t.id) AS integer) as count
+FROM transactions t
+LEFT JOIN accounts a_from ON (t.account_from = a_from.id)
+LEFT JOIN accounts a_to ON (t.account_to = a_to.id)
+LEFT JOIN rates r ON ((a_from.id IS NOT NULL AND a_from.currency = r.currency) OR (a_from.id IS NULL AND a_to.currency = r.currency))
+WHERE t.status = 'COMPLETED' AND (a_from.user_id = 1 OR a_to.user_id = 1) AND a_from.user_id <> a_to.user_id
+GROUP BY to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM')
+```
 
 
 ## Database initialization
