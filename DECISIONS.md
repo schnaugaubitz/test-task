@@ -16,16 +16,15 @@ README output would look like with the other option -->
 
 Chosen: `SERIAL` ids.
 
-<!-- OWNER: what happens on the first insert after the seed, and how you
-handled it -->
+Изначально, при первой вставке происходила ошибка, поскольку запись создавалась с id=1, а такой идентификатор уже использовался. Для решения данной проблемы в миграцию с первичными данными после добавления записей в таблицу транзакций была добавлена следующая команда:
+SELECT setval('transactions_id_seq', (SELECT MAX(id) FROM transactions));
 
 
 ## Balance and available
 
 Chosen: _not decided yet_
 
-<!-- OWNER: which transactions count towards balance and towards available
-(statuses, holds, parent_id), with an example from the data -->
+Баланс формируется из транзакций в статусе COMPLETED (из общей суммы входящих вычитается общая сумма исходящих). Available пресдставляет собой баланс за вычетом общей суммы исходящих транзакций в статусе HELD.
 
 
 ## Monthly stats
@@ -58,8 +57,7 @@ transactions) -->
 
 Chosen: _not decided yet_
 
-<!-- OWNER: how and where migrations run, what happens when two replicas
-start at the same time, and how you would make them run exactly once -->
+Миграции запускаются при старте Node.JS приложения при помощи встроенного в Prisma механизма применения миграций. Контроль однократного применения миграций осуществляется средствами Prisma: таблицы _prisma_migrations и установки advisory lock.
 
 
 ## Dockerfile
@@ -74,13 +72,11 @@ time -->
 
 Chosen: _not decided yet_
 
-<!-- OWNER: which conventions from .claude/skills you kept, changed or
-removed, and why -->
+Не трогал ничего по части Claude, по заданию нельзя было использовать ИИ.
 
 
 ## What I delegated
 
 Chosen: _not decided yet_
 
-<!-- OWNER: what you wrote or decided yourself, what you delegated to a
-tool, and how you checked the result -->
+Ничего не делегировал, по заданию нельзя было использовать ИИ.
