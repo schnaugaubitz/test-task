@@ -11,23 +11,23 @@ export class MonthlyStatService {
     return this.prisma.$queryRaw<Array<MonthlyStat>>(Prisma.sql`
       SELECT to_char(t.created_at, 'YYYY-MM') as month,
         TRUNC(SUM(
-          CASE WHEN a_to.user_id = ${userId} AND t.status = 'COMPLETED'
+          CASE WHEN a_to.user_id = ${userId}
             THEN CASE WHEN r.currency IS NULL THEN t.amount ELSE t.amount * r.rate END
             ELSE 0
           END
         ), 2) as income,
         TRUNC(SUM(
-          CASE WHEN a_from.user_id = ${userId} AND t.status <> 'FAILED'
+          CASE WHEN a_from.user_id = ${userId}
             THEN CASE WHEN r.currency IS NULL THEN t.amount ELSE t.amount * r.rate END
             ELSE 0
           END
         ), 2) as expense,
-        CAST(COUNT(t.id) FILTER (WHERE t.status <> 'FAILED') AS integer) as count
+        CAST(COUNT(t.id) AS integer) as count
       FROM transactions t
       LEFT JOIN accounts a_from ON (t.account_from = a_from.id)
       LEFT JOIN accounts a_to ON (t.account_to = a_to.id)
       LEFT JOIN rates r ON ((a_from.id IS NOT NULL AND a_from.currency = r.currency) OR (a_from.id IS NULL AND a_to.currency = r.currency))
-      WHERE (a_from.user_id = ${userId} OR a_to.user_id = ${userId}) AND a_from.user_id <> a_to.user_id
+      WHERE t.status = 'COMPLETED' AND (a_from.user_id = ${userId} OR a_to.user_id = ${userId}) AND a_from.user_id <> a_to.user_id
       GROUP BY to_char(t.created_at, 'YYYY-MM')
     `);
   }

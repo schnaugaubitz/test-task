@@ -20,9 +20,9 @@ export class AccountService {
         SUM(CASE WHEN t.account_from = a.id THEN -t.amount ELSE t.amount END)
           FILTER (WHERE t.status = 'COMPLETED') as balance,
         SUM(CASE WHEN t.account_from = a.id THEN -t.amount ELSE t.amount END)
-          FILTER (WHERE t.status = 'COMPLETED' OR (t.status = 'HELD' AND t.account_from = a.id)) as available
+          FILTER (WHERE t.status = 'COMPLETED' OR t.account_from = a.id) as available
       FROM accounts a LEFT JOIN transactions t ON a.id = t.account_from OR a.id = t.account_to
-      WHERE a.user_id = ${userId} GROUP BY a.id
+      WHERE a.user_id = ${userId} AND t.status <> 'FAILED' GROUP BY a.id
     `);
     if (accountsInfo.length > 0) {
       const accountsIds: number[] = [];
@@ -44,16 +44,17 @@ export class AccountService {
           orderBy: { createdAt: 'asc' }
         });
         for (let i = 0; i < transactionsInfo.length; i++) {
-          if (transactionsInfo[i].accountFromId !== null && transactionsInfo[i].accountFromId! in transactionsByAccounts) {
-            transactionsByAccounts[transactionsInfo[i].accountFromId!].push({
-              amount: -transactionsInfo[i].amount,
-              createdAt: transactionsInfo[i].createdAt,
+          const transactionInfo = transactionsInfo[i];
+          if (transactionInfo.accountFromId !== null && transactionInfo.accountFromId in transactionsByAccounts) {
+            transactionsByAccounts[transactionInfo.accountFromId].push({
+              amount: -transactionInfo.amount,
+              createdAt: transactionInfo.createdAt,
             });
           }
-          if (transactionsInfo[i].accountToId !== null && transactionsInfo[i].accountToId! in transactionsByAccounts && transactionsInfo[i].status === 'COMPLETED') {
-            transactionsByAccounts[transactionsInfo[i].accountToId!].push({
-              amount: transactionsInfo[i].amount,
-              createdAt: transactionsInfo[i].createdAt,
+          if (transactionInfo.accountToId !== null && transactionInfo.accountToId in transactionsByAccounts && transactionInfo.status === 'COMPLETED') {
+            transactionsByAccounts[transactionInfo.accountToId!].push({
+              amount: transactionInfo.amount,
+              createdAt: transactionInfo.createdAt,
             });
           }
         }
@@ -110,9 +111,9 @@ export class AccountService {
     }>>(Prisma.sql`
       SELECT a.id as id,
         SUM(CASE WHEN t.account_from = a.id THEN -t.amount ELSE t.amount END)
-          FILTER (WHERE t.status = 'COMPLETED' OR (t.status = 'HELD' AND t.account_from = a.id)) as available
+          FILTER (WHERE t.status = 'COMPLETED' OR t.account_from = a.id) as available
       FROM accounts a LEFT JOIN transactions t ON a.id = t.account_from OR a.id = t.account_to
-      WHERE a.user_id = ${fromUserId} AND a.currency = ${currency} GROUP BY a.id
+      WHERE a.user_id = ${fromUserId} AND a.currency = ${currency} AND t.status <> 'FAILED' GROUP BY a.id
     `);
     if (fromAccounts.length < 1) {
       throw `No ${currency} account found`;
@@ -145,9 +146,9 @@ export class AccountService {
     }
     const errorAccounts = await this.prisma.$queryRaw<Array<{ id: number }>>(Prisma.sql`
       SELECT a.id as id FROM accounts a LEFT JOIN transactions t ON a.id = t.account_from OR a.id = t.account_to
-      WHERE a.user_id = ${fromUserId} AND a.currency = ${currency} GROUP BY a.id
+      WHERE a.user_id = ${fromUserId} AND a.currency = ${currency} AND t.status <> 'FAILED' GROUP BY a.id
       HAVING SUM(CASE WHEN t.account_from = a.id THEN -t.amount ELSE t.amount END)
-        FILTER (WHERE t.status = 'COMPLETED' OR (t.status = 'HELD' AND t.account_from = a.id)) < 0
+        FILTER (WHERE t.status = 'COMPLETED' OR t.account_from = a.id) < 0
     `);
     if (errorAccounts.length > 0) {
       await this.prisma.transaction.updateMany({
