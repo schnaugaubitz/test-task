@@ -39,7 +39,7 @@ export class AccountService {
               { accountFromId: { in: accountsIds } },
               { accountToId: { in: accountsIds } },
             ],
-            NOT: { status: 'FAILED' }
+            status: 'COMPLETED'
           },
           orderBy: { createdAt: 'asc' }
         });
@@ -51,7 +51,7 @@ export class AccountService {
               createdAt: transactionInfo.createdAt,
             });
           }
-          if (transactionInfo.accountToId !== null && transactionInfo.accountToId in transactionsByAccounts && transactionInfo.status === 'COMPLETED') {
+          if (transactionInfo.accountToId !== null && transactionInfo.accountToId in transactionsByAccounts) {
             transactionsByAccounts[transactionInfo.accountToId!].push({
               amount: transactionInfo.amount,
               createdAt: transactionInfo.createdAt,
