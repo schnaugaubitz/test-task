@@ -40,9 +40,6 @@ export class AppResolver {
     @Info() info: GraphQLResolveInfo,
   ): Promise<User> {
     try {
-      if (fundsInput.amount <= 0.01) {
-        throw 'Incorrect amount';
-      }
       const userId = await this.userService.getIdByName(fundsInput.name);
       await this.accountService.deposit(userId, fundsInput.amount, fundsInput.currency);
       return this.getUser(fundsInput.name, userId, info);
@@ -59,9 +56,6 @@ export class AppResolver {
     @Info() info: GraphQLResolveInfo,
   ) {
     try {
-      if (fundsInput.amount <= 0.01) {
-        throw 'Incorrect amount';
-      }
       const userId = await this.userService.getIdByName(fundsInput.name);
       await this.accountService.withdraw(userId, fundsInput.amount, fundsInput.currency);
       return this.getUser(fundsInput.name, userId, info);
@@ -77,9 +71,6 @@ export class AppResolver {
     @Info() info: GraphQLResolveInfo,
   ) {
     try {
-      if (transferInput.amount <= 0.01) {
-        throw 'Incorrect amount';
-      }
       const fromUserId = await this.userService.getIdByName(transferInput.nameFrom);
       const toUserId = await this.userService.getIdByName(transferInput.nameTo);
       await this.accountService.transfer(fromUserId, toUserId, transferInput.amount, transferInput.currency);
