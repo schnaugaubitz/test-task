@@ -110,8 +110,8 @@ export class AccountService {
       available: number | null;
     }>>(Prisma.sql`
       SELECT a.id as id,
-        SUM(CASE WHEN t.account_from = a.id THEN -t.amount ELSE t.amount END)
-          FILTER (WHERE t.status = 'COMPLETED' OR t.account_from = a.id) as available
+        (SUM(CASE WHEN t.account_from = a.id THEN -t.amount ELSE t.amount END)
+          FILTER (WHERE t.status = 'COMPLETED' OR t.account_from = a.id))::double precision as available
       FROM accounts a LEFT JOIN transactions t ON a.id = t.account_from OR a.id = t.account_to
       WHERE a.user_id = ${fromUserId} AND a.currency = ${currency} AND t.status <> 'FAILED' GROUP BY a.id
     `);
